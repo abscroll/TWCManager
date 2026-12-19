@@ -21,6 +21,30 @@ from TWCManager.Control.APIValidator import APIValidator
 
 logger = LoggerFactory.get_logger("HTTP", "Control")
 
+_SECRET_CONFIG_KEYS = {
+    "apikey",
+    "db_pass",
+    "dsn",
+    "encryption_key",
+    "longlivedtoken",
+    "mqtt_pass",
+    "password",
+    "teslaapiclientsecret",
+    "token",
+}
+
+
+def _without_config_secrets(value):
+    if isinstance(value, dict):
+        return {
+            key: _without_config_secrets(item)
+            for key, item in value.items()
+            if key.lower() not in _SECRET_CONFIG_KEYS
+        }
+    if isinstance(value, list):
+        return [_without_config_secrets(item) for item in value]
+    return value
+
 
 class ThreadingSimpleServer(ThreadingMixIn, HTTPServer):
     address_family = socket.AF_INET6
@@ -301,10 +325,7 @@ def CreateHTTPHandlerClass(master):
                 self.send_header("Content-type", "application/json")
                 self.end_headers()
 
-                json_data = json.dumps(master.config)
-                # Scrub output of passwords and API keys
-                json_datas = re.sub(r'"password": ".*?",', "", json_data)
-                json_data = re.sub(r'"apiKey": ".*?",', "", json_datas)
+                json_data = json.dumps(_without_config_secrets(master.config))
                 self.wfile.write(json_data.encode("utf-8"))
 
             elif self.url.path == "/api/getConsumptionOffsets":
